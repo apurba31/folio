@@ -1,0 +1,14 @@
+# =============================================================================
+# Folio — repository root (compose, docs, shared env)
+# =============================================================================
+
+# Local secrets — never commit
+.env
+.env.local
+.env.*.local
+*.pem
+*.p12
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

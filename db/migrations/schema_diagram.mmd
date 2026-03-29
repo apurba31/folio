@@ -1,0 +1,132 @@
+erDiagram
+    MEMBER_PROFILES {
+        varchar google_sub PK
+        varchar email
+        varchar display_name
+        text avatar_url
+        member_role role
+        membership_tier membership_tier
+        text bio
+        date join_date
+        timestamp last_seen_at
+        boolean is_active
+        timestamp updated_at
+    }
+
+    PUBLISHERS {
+        uuid id PK
+        varchar name
+        varchar country
+    }
+
+    AUTHORS {
+        uuid id PK
+        varchar first_name
+        varchar last_name
+        text bio
+        smallint birth_year
+    }
+
+    GENRES {
+        uuid id PK
+        varchar name
+        varchar slug
+    }
+
+    BOOKS {
+        uuid id PK
+        varchar isbn
+        varchar title
+        varchar subtitle
+        text description
+        smallint published_year
+        int page_count
+        varchar language
+        text cover_image_key
+        uuid publisher_id FK
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    BOOK_AUTHORS {
+        uuid book_id PK,FK
+        uuid author_id PK,FK
+    }
+
+    BOOK_GENRES {
+        uuid book_id PK,FK
+        uuid genre_id PK,FK
+    }
+
+    LIBRARY_COPIES {
+        uuid id PK
+        uuid book_id FK
+        int copy_number
+        copy_condition condition
+        boolean is_available
+        varchar location_code
+    }
+
+    LOAN_RECORDS {
+        uuid id PK
+        uuid copy_id FK
+        varchar google_sub FK
+        timestamp loaned_at
+        timestamp due_date
+        timestamp returned_at
+        int overdue_fine_cents
+    }
+
+    HOLDS {
+        uuid id PK
+        uuid book_id FK
+        varchar google_sub FK
+        timestamp placed_at
+        timestamp expires_at
+        hold_status status
+        int queue_position
+    }
+
+    REVIEWS {
+        uuid id PK
+        uuid book_id FK
+        varchar google_sub FK
+        smallint rating
+        text body
+        timestamp created_at
+        timestamp updated_at
+        boolean is_flagged
+    }
+
+    READING_LISTS {
+        uuid id PK
+        varchar owner_google_sub FK
+        varchar name
+        text description
+        boolean is_public
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    READING_LIST_BOOKS {
+        uuid list_id PK,FK
+        uuid book_id PK,FK
+        timestamp added_at
+        int sort_order
+    }
+
+    PUBLISHERS o|--o{ BOOKS : "publishes"
+    BOOKS ||--o{ BOOK_AUTHORS : "has"
+    AUTHORS ||--o{ BOOK_AUTHORS : "written_by"
+    BOOKS ||--o{ BOOK_GENRES : "classified_as"
+    GENRES ||--o{ BOOK_GENRES : "labels"
+    BOOKS ||--o{ LIBRARY_COPIES : "owns_copies"
+    LIBRARY_COPIES ||--o{ LOAN_RECORDS : "loan_history"
+    MEMBER_PROFILES ||--o{ LOAN_RECORDS : "borrows"
+    BOOKS ||--o{ HOLDS : "held_for"
+    MEMBER_PROFILES ||--o{ HOLDS : "places"
+    BOOKS ||--o{ REVIEWS : "reviewed_in"
+    MEMBER_PROFILES ||--o{ REVIEWS : "writes"
+    MEMBER_PROFILES ||--o{ READING_LISTS : "owns"
+    READING_LISTS ||--o{ READING_LIST_BOOKS : "contains"
+    BOOKS ||--o{ READING_LIST_BOOKS : "included_in"

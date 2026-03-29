@@ -1,0 +1,231 @@
+# =============================================================================
+# Folio — Docker Compose
+# =============================================================================
+# WHAT CHANGED (vs older “everything in Docker by default”):
+#   Backend + frontend used to start with plain `docker compose up -d`. They are
+#   now optional behind the Compose profile `containerized`, so the default is
+#   “infra in Docker, app on the host” without commenting out huge YAML blocks.
+#
+# WHY PROFILES INSTEAD OF “JUST UNCOMMENT”?
+#   Commented-out services are not valid Compose input; you would paste ~100 lines
+#   back in by hand. Profiles are the supported switch: same file, one flag.
+#
+# --- Local dev (typical): infra only, run Spring + Vite on the machine --------
+#   docker compose up -d
+#   Backend:  cd folio && ./gradlew bootRun
+#   Frontend: cd folio-frontend && npm run dev
+#
+#   JDBC from host: jdbc:postgresql://localhost:5433/folio_db
+#
+# --- Full stack in containers (API + UI + infra) -------------------------------
+#   docker compose --profile containerized up -d --build
+#
+#   After images build and containers are healthy:
+#     API:       http://localhost:8080
+#     Frontend:  http://localhost  (port 80)
+#
+#   Rebuild app images after code changes:
+#     docker compose --profile containerized build --no-cache folio-backend folio-frontend
+#     docker compose --profile containerized up -d
+#
+#   Stop app containers but keep infra:
+#     docker compose stop folio-backend folio-frontend
+#
+# Usage (infra only):
+#   docker compose up -d
+#   docker compose down
+#
+# Prerequisites: copy .env.example to .env and fill in all required values.
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 16 — primary relational store
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    # alpine variant is ~50 MB vs ~350 MB for the full image; no functional
+    # difference for our workload.
+    container_name: folio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: folio_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # PGDATA is left at the default (/var/lib/postgresql/data) so the named
+      # volume maps cleanly without a sub-directory override.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d folio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # start_period gives postgres time to initialise before health checks
+      # begin counting failures — prevents false negatives on cold start.
+      start_period: 10s
+    networks:
+      - folio-net
+    ports:
+      - "5433:5432"
+
+  # ---------------------------------------------------------------------------
+  # Redis 7 — session cache, rate-limit counters, hold-queue state
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: folio-redis
+    restart: unless-stopped
+    # maxmemory-policy allkeys-lru: when memory is full, evict the least
+    # recently used key from the entire keyspace. This is the correct policy
+    # for a cache where all data is reconstructable from the DB.
+    # Without this, Redis would return OOM errors instead of evicting.
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save ""
+      --appendonly no
+    # --save "" and --appendonly no: disable persistence entirely.
+    # Redis is used purely as a cache here; durability is provided by Postgres.
+    # Enabling RDB/AOF would waste disk I/O for data we can always rebuild.
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - folio-net
+    ports:
+      - "6379:6379"
+
+  # ---------------------------------------------------------------------------
+  # MinIO — S3-compatible object storage for book cover images
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: folio-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    # --console-address ":9001" pins the web console to a fixed port.
+    # Without this, MinIO picks a random port for the console, making it
+    # impossible to reliably expose it.
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      # 9000: S3 API — used by the backend (presigned URL generation, uploads)
+      - "9000:9000"
+      # 9001: MinIO Console UI — browser-based bucket management
+      - "9001:9001"
+    healthcheck:
+      # MinIO exposes a dedicated liveness endpoint that returns 200 when the
+      # server is ready to accept S3 requests.
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - folio-net
+
+  # ---------------------------------------------------------------------------
+  # Folio Backend — Spring Boot (optional: profile "containerized")
+  # ---------------------------------------------------------------------------
+  # Omitting `profiles` would start this on every `docker compose up`. We attach
+  # profile `containerized` so only `docker compose --profile containerized ...`
+  # builds/runs the jar in Docker. Connects to postgres/redis/minio by service
+  # name on folio-net (not localhost).
+  # ---------------------------------------------------------------------------
+  folio-backend:
+    image: folio-backend:latest
+    build:
+      context: ./folio
+      dockerfile: Dockerfile
+    container_name: folio-backend
+    restart: unless-stopped
+    profiles:
+      - containerized
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/folio_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 10
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: 2
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET_NAME: folio-covers
+      # Generate and upload demo cover JPEGs for seed data keys (see CoverObjectSeedRunner).
+      FOLIO_SEED_COVERS_ENABLED: "true"
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration
+      JAVA_TOOL_OPTIONS: >-
+        -XX:+UseG1GC
+        -Xmx512m
+        -Xms128m
+        -XX:+ExitOnOutOfMemoryError
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    networks:
+      - folio-net
+
+  # ---------------------------------------------------------------------------
+  # Folio Frontend — Nginx static build (optional: profile "containerized")
+  # ---------------------------------------------------------------------------
+  folio-frontend:
+    image: folio-frontend:latest
+    build:
+      context: ./folio-frontend
+      dockerfile: Dockerfile
+      # Vite inlines VITE_* at image build time — set GOOGLE_CLIENT_ID (and matching
+      # VITE_GOOGLE_CLIENT_ID) in the repo-root .env before: compose build --no-cache folio-frontend
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+        VITE_API_BASE_URL: /api
+    container_name: folio-frontend
+    restart: unless-stopped
+    profiles:
+      - containerized
+    ports:
+      - "80:80"
+    depends_on:
+      - folio-backend
+    networks:
+      - folio-net
+
+# =============================================================================
+# Named Volumes
+# =============================================================================
+volumes:
+  postgres_data:
+    # Named volumes survive `docker compose down` but are destroyed by
+    # `docker compose down -v`. Use `make reset-db` to wipe and recreate
+    # only the postgres volume.
+    driver: local
+  minio_data:
+    driver: local
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  folio-net:
+    driver: bridge
+    # All services communicate over this isolated bridge network using their
+    # service names as hostnames (e.g. postgres:5432, redis:6379).
+    # Nothing is reachable from outside Docker except the explicitly mapped ports.

@@ -1,0 +1,92 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.3.5'
+	id 'io.spring.dependency-management' version '1.1.6'
+}
+
+group = 'com.backend'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// Web layer
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-cache'
+
+	// Spring Security — OAuth2 Resource Server validates Google ID tokens via JWKS
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+
+	// JPA / PostgreSQL
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.flywaydb:flyway-database-postgresql'
+	runtimeOnly 'org.postgresql:postgresql'
+
+	// Redis — session cache, rate-limit counters, hold-queue state
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+	// Validation — @Valid, @NotNull, etc. on DTOs
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+	// Actuator — /actuator/health used by Docker healthcheck and load balancers
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+	// S3 SDK for MinIO-compatible object storage access
+	implementation 'software.amazon.awssdk:s3:2.28.20'
+
+	// API docs and DTO mapping
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
+	implementation 'org.mapstruct:mapstruct:1.5.5.Final'
+
+	// Lombok — reduces boilerplate on entities and DTOs
+	compileOnly 'org.projectlombok:lombok'
+	annotationProcessor 'org.projectlombok:lombok'
+	annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+
+	// Testing
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// H2 in-memory database for context load tests (no Postgres container needed)
+	testRuntimeOnly 'com.h2database:h2'
+
+	// Testcontainers — spins up real Postgres and Redis in Docker for integration tests
+	testImplementation platform('org.testcontainers:testcontainers-bom:1.20.1')
+	testImplementation 'org.testcontainers:testcontainers'
+	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:postgresql'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+	exclude '**/BookControllerIntegrationTest.class'
+}
+
+// Integration tests that require Docker (Testcontainers) run in a separate task.
+// Use `./gradlew integrationTest` when Docker is available.
+tasks.register('integrationTest', Test) {
+	description = 'Runs Docker-backed integration tests (Testcontainers).'
+	group = 'verification'
+	useJUnitPlatform()
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	include '**/BookControllerIntegrationTest.class'
+	shouldRunAfter tasks.named('test')
+}

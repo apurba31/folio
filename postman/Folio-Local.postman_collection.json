@@ -1,0 +1,311 @@
+{
+  "info": {
+    "_postman_id": "folio-local-api-v1",
+    "name": "Folio API (Local)",
+    "description": "Folio backend on http://localhost:8080. Routes match SecurityConfig + frontend client.\n\n**Auth:** Protected calls need `Authorization: Bearer <Google ID token>` (same JWT the React app sends).\n\n**Note:** If responses are 404/500 on `/api/*`, the Spring controllers may not be implemented yet — use **Actuator** and **OpenAPI** to verify the server, and **Swagger UI** once controllers exist.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "googleIdToken", "value": "" },
+    { "key": "bookId", "value": "" },
+    { "key": "authorId", "value": "" },
+    { "key": "loanId", "value": "" },
+    { "key": "holdId", "value": "" },
+    { "key": "listId", "value": "" },
+    { "key": "reviewId", "value": "" },
+    { "key": "copyId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{googleIdToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health & docs",
+      "item": [
+        {
+          "name": "Actuator health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        },
+        {
+          "name": "Actuator info",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/info"
+          }
+        },
+        {
+          "name": "OpenAPI JSON (v3/api-docs)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v3/api-docs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public catalog (no token)",
+      "item": [
+        {
+          "name": "Search books",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books?q=&genre=&authorId=&lang=&available=&yearFrom=&yearTo=&sort=&page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books"],
+              "query": [
+                { "key": "q", "value": "" },
+                { "key": "genre", "value": "" },
+                { "key": "authorId", "value": "" },
+                { "key": "lang", "value": "" },
+                { "key": "available", "value": "" },
+                { "key": "yearFrom", "value": "" },
+                { "key": "yearTo", "value": "" },
+                { "key": "sort", "value": "" },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Book by id",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{bookId}}"
+          }
+        },
+        {
+          "name": "Book reviews (page)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{bookId}}/reviews?page=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{bookId}}", "reviews"],
+              "query": [{ "key": "page", "value": "0" }]
+            }
+          }
+        },
+        {
+          "name": "List genres",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/genres"
+          }
+        },
+        {
+          "name": "List authors (paginated)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/authors?page=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "authors"],
+              "query": [{ "key": "page", "value": "0" }]
+            }
+          }
+        },
+        {
+          "name": "Author by id",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/authors/{{authorId}}"
+          }
+        },
+        {
+          "name": "Public reading lists",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reading-lists/public?page=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reading-lists", "public"],
+              "query": [{ "key": "page", "value": "0" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Member (Bearer token)",
+      "item": [
+        {
+          "name": "GET /api/users/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "PUT /api/users/me",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Test User\",\n  \"bio\": \"From Postman\"\n}"
+            },
+            "url": "{{baseUrl}}/api/users/me"
+          }
+        },
+        {
+          "name": "My loans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/my"
+          }
+        },
+        {
+          "name": "My holds",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/holds/my"
+          }
+        },
+        {
+          "name": "Place hold",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"{{bookId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/holds"
+          }
+        },
+        {
+          "name": "Cancel hold",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/holds/{{holdId}}"
+          }
+        },
+        {
+          "name": "Create review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"body\": \"Great read.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/books/{{bookId}}/reviews"
+          }
+        },
+        {
+          "name": "My reading lists",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reading-lists/my"
+          }
+        },
+        {
+          "name": "Reading list detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reading-lists/{{listId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Librarian / Admin (Bearer + role)",
+      "item": [
+        {
+          "name": "Checkout book",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"{{bookId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/loans/checkout"
+          }
+        },
+        {
+          "name": "Return loan",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}/return"
+          }
+        },
+        {
+          "name": "Overdue loans (SecurityConfig: /api/loans/overdue)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/loans/overdue?page=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "loans", "overdue"],
+              "query": [{ "key": "page", "value": "0" }]
+            }
+          }
+        },
+        {
+          "name": "Admin stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/admin/stats"
+          }
+        },
+        {
+          "name": "Add copy",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": \"{{bookId}}\",\n  \"condition\": \"GOOD\",\n  \"locationCode\": \"A1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/copies"
+          }
+        },
+        {
+          "name": "Flag review",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/reviews/{{reviewId}}/flag"
+          }
+        }
+      ]
+    }
+  ]
+}
