@@ -1,2 +1,3 @@
-export { AuthProvider, useAuth } from '../providers/AuthProvider'
-export type { UseAuthResult } from '../providers/AuthProvider'
+export { AuthProvider } from '../providers/AuthProvider'
+export { useAuth } from '../providers/authContext'
+export type { UseAuthResult } from '../providers/authContext'

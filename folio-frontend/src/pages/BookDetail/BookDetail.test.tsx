@@ -8,6 +8,36 @@ import type { BookDetail as BookDetailType, PaginatedResponse, Review } from '..
 const mockLogin = vi.fn()
 const mockUseAuth = vi.fn()
 
+const { mockBookDetail, emptyReviews } = vi.hoisted(() => {
+  const book: BookDetailType = {
+    id: 'book-1',
+    title: 'Test Book',
+    isbn: '9780451524935',
+    subtitle: null,
+    description: 'A great book about testing.',
+    authors: [{ id: 'a1', firstName: 'Jane', lastName: 'Doe', bio: null, birthYear: 1980 }],
+    genres: [{ id: 'g1', name: 'Fiction', slug: 'fiction' }],
+    avgRating: 4.5,
+    availableCopies: 2,
+    totalCopies: 3,
+    coverImageUrl: null,
+    publishedYear: 2024,
+    pageCount: 300,
+    language: 'en',
+    publisher: { id: 'p1', name: 'Test Publisher', country: 'US' },
+  }
+  const reviews: PaginatedResponse<Review> = {
+    content: [],
+    totalElements: 0,
+    totalPages: 0,
+    size: 10,
+    number: 0,
+    first: true,
+    last: true,
+  }
+  return { mockBookDetail: book, emptyReviews: reviews }
+})
+
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => mockUseAuth(),
 }))
@@ -19,34 +49,6 @@ vi.mock('framer-motion', () => ({
     img: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} />,
   },
 }))
-
-const mockBookDetail: BookDetailType = {
-  id: 'book-1',
-  title: 'Test Book',
-  isbn: '9780451524935',
-  subtitle: null,
-  description: 'A great book about testing.',
-  authors: [{ id: 'a1', firstName: 'Jane', lastName: 'Doe', bio: null, birthYear: 1980 }],
-  genres: [{ id: 'g1', name: 'Fiction', slug: 'fiction' }],
-  avgRating: 4.5,
-  availableCopies: 2,
-  totalCopies: 3,
-  coverImageUrl: null,
-  publishedYear: 2024,
-  pageCount: 300,
-  language: 'en',
-  publisher: { id: 'p1', name: 'Test Publisher', country: 'US' },
-}
-
-const emptyReviews: PaginatedResponse<Review> = {
-  content: [],
-  totalElements: 0,
-  totalPages: 0,
-  size: 10,
-  number: 0,
-  first: true,
-  last: true,
-}
 
 vi.mock('../../api/books.api', () => ({
   getBookById: vi.fn().mockResolvedValue(mockBookDetail),
@@ -163,8 +165,8 @@ describe('BookDetail', () => {
     renderBookDetail()
 
     await waitFor(() => {
-      expect(screen.getByText('Test Book')).toBeInTheDocument()
-      expect(screen.getByText('Jane Doe')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Test Book' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /jane doe/i })).toBeInTheDocument()
     })
   })
 

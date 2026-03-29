@@ -11,6 +11,12 @@
 
 name: CI
 
+# GitHub-hosted runners are moving default Node for Actions; opt in early so
+# checkout/setup-node keep working without deprecation surprises.
+# https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 on:
   push:
     branches: [main, master]
@@ -60,7 +66,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: folio-frontend/package-lock.json
 

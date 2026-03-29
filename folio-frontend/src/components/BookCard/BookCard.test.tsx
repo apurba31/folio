@@ -47,9 +47,11 @@ describe('BookCard', () => {
     expect(link).toHaveAttribute('href', '/books/book-1')
   })
 
-  it('renders skeleton fallback when image fails', () => {
+  it('renders cover placeholder when cover URL is missing', () => {
     renderBookCard({ ...mockBook, coverImageUrl: null })
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: /cover placeholder for the great gatsby/i }),
+    ).toBeInTheDocument()
   })
 
   it('renders genre badge for the primary genre', () => {

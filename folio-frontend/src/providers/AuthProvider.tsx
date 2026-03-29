@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { googleLogout, useGoogleOAuth } from '@react-oauth/google'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
@@ -16,22 +8,7 @@ import { useUiStore } from '../store/uiStore'
 import { UserRole } from '../types/auth'
 import { satisfiesRole } from '../utils/auth.utils'
 import { getErrorMessage } from '../utils/http.utils'
-
-export interface UseAuthResult {
-  profile: ReturnType<typeof useAuthStore.getState>['profile']
-  isAuthenticated: boolean
-  isLoading: boolean
-  login: () => void
-  logout: () => void
-  hasRole: (role: UserRole) => boolean
-  hasAnyRole: (...roles: UserRole[]) => boolean
-  isAdmin: boolean
-  isLibrarian: boolean
-  isMember: boolean
-  lastVisitedPath: string
-}
-
-const AuthContext = createContext<UseAuthResult | null>(null)
+import { AuthContext, type UseAuthResult } from './authContext'
 
 type GoogleAccountsId = {
   initialize: (config: Record<string, unknown>) => void
@@ -128,7 +105,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): JSX.Element
     return () => {
       idClient.cancel()
     }
-  }, [clientId, establishSession, scriptLoadedSuccessfully])
+  }, [clientId, establishSession, scriptLoadedSuccessfully, setLoading])
 
   const login = useCallback((): void => {
     navigateAfterCredentialRef.current = true
@@ -217,12 +194,4 @@ export const AuthProvider = ({ children }: { children: ReactNode }): JSX.Element
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export const useAuth = (): UseAuthResult => {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used within AuthProvider')
-  }
-  return ctx
 }
